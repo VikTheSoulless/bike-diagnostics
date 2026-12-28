@@ -1,0 +1,3 @@
+clipspy>=1.0
+networkx
+matplotlib
