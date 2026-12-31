@@ -3,6 +3,7 @@
     python src/learn.py              # порівняння за рівнів шуму
     python src/learn.py --дерево     # дерево, прочитане як правила
     python src/learn.py --стрес      # причина, якої модель не бачила
+    python src/learn.py --стрес-усі  # те саме для кожної причини по черзі
     python src/learn.py --графік     # docs/lab07_f1.png
     python src/learn.py --повтори    # macro-F1, середнє за п'ятьма різними шумами
 """
@@ -16,7 +17,7 @@ from sklearn.metrics import accuracy_score, f1_score, recall_score
 from sklearn.model_selection import cross_val_score, train_test_split
 from sklearn.tree import DecisionTreeClassifier, export_text
 
-from generate import FEAT, ROOT, build, emit, rules, tidy
+from generate import FEAT, PLAN, ROOT, build, emit, rules, tidy
 
 HOLD = "Забруднені_колодки"
 RARE = "Зношена_касета"
@@ -110,6 +111,23 @@ def stress():
           f" хибно {(r.notna() & (r != HOLD)).sum()}")
 
 
+def stress_all():
+    """Те саме для кожної причини по черзі: чи завжди ліс сумнівається в невідомому."""
+    full, _ = split(3)
+    print(f"{'вилучена причина':22s}{'дерево: впевненість':>21s}{'від 0,8':>9s}"
+          f"{'ліс: впевненість':>19s}{'від 0,8':>9s}{'правила: правильно / мовчать / хибно':>39s}")
+    for hold in [c for c in PLAN if c != "Норма"]:
+        tr = full[full["причина"] != hold]
+        new = tidy(emit(hold, 60, np.random.default_rng(99)))
+        row = f"{hold:22s}"
+        for clf, w in ((tree(), 21), (forest(), 19)):
+            c = clf.fit(tr[FEAT], tr["причина"]).predict_proba(new[FEAT]).max(axis=1)
+            row += f"{c.mean():{w}.2f}{(c >= 0.8).sum():9d}"
+        r = pd.Series([rules(x) for _, x in new.iterrows()])
+        row += f"{(r == hold).sum():21d} / {r.isna().sum()} / {(r.notna() & (r != hold)).sum()}"
+        print(row)
+
+
 def plot(curve):
     import matplotlib
     matplotlib.use("Agg")
@@ -136,6 +154,8 @@ if __name__ == "__main__":
         show_tree()
     elif "--стрес" in sys.argv:
         stress()
+    elif "--стрес-усі" in sys.argv:
+        stress_all()
     elif "--повтори" in sys.argv:
         repeats()
     else:
